@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>AI Crowd Analytics System</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+
+<style>
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    font-family:'Segoe UI',sans-serif;
+    min-height:100vh;
+    overflow-x:hidden;
+    color:white;
+
+    background:
+    radial-gradient(circle at top left,
+    rgba(0,255,255,0.2),
+    transparent 30%),
+
+    radial-gradient(circle at bottom right,
+    rgba(0,128,255,0.2),
+    transparent 30%),
+
+    linear-gradient(
+    135deg,
+    #050816,
+    #09142b,
+    #02030a
+    );
+
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:20px;
+}
+
+/* Animated Grid Background */
+
+body::before{
+    content:"";
+    position:fixed;
+    top:0;
+    left:0;
+    width:100%;
+    height:100%;
+
+    background-image:
+    linear-gradient(
+        rgba(0,255,255,0.08) 1px,
+        transparent 1px
+    ),
+    linear-gradient(
+        90deg,
+        rgba(0,255,255,0.08) 1px,
+        transparent 1px
+    );
+
+    background-size:50px 50px;
+
+    animation:gridMove 15s linear infinite;
+
+    z-index:-2;
+}
+
+@keyframes gridMove{
+    from{
+        transform:translateY(0);
+    }
+    to{
+        transform:translateY(50px);
+    }
+}
+
+/* Glow Effect */
+
+body::after{
+    content:"";
+    position:fixed;
+    width:600px;
+    height:600px;
+
+    background:
+    radial-gradient(
+        circle,
+        rgba(0,255,255,0.25),
+        transparent 70%
+    );
+
+    top:-200px;
+    right:-200px;
+
+    filter:blur(60px);
+
+    z-index:-1;
+}
+
+h1{
+
+    margin-top:20px;
+    margin-bottom:10px;
+
+    text-transform:uppercase;
+    letter-spacing:4px;
+
+    color:#00ffff;
+
+    text-shadow:
+    0 0 10px #00ffff,
+    0 0 20px #00ffff,
+    0 0 40px #00ffff;
+
+    text-align:center;
+}
+
+.subtitle{
+
+    margin-bottom:20px;
+
+    color:#9cecff;
+    text-align:center;
+}
+
+.controls{
+
+    margin-bottom:20px;
+
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    justify-content:center;
+}
+
+select,
+button{
+
+    padding:12px 18px;
+
+    border:none;
+    border-radius:10px;
+
+    background:
+    rgba(255,255,255,0.1);
+
+    color:white;
+
+    backdrop-filter:blur(10px);
+
+    cursor:pointer;
+}
+
+button:hover{
+
+    box-shadow:
+    0 0 15px #00ffff;
+}
+
+.container{
+
+    position:relative;
+
+    width:95%;
+    max-width:1100px;
+
+    border-radius:20px;
+
+    overflow:hidden;
+
+    backdrop-filter:blur(20px);
+
+    background:
+    rgba(255,255,255,0.05);
+
+    border:
+    1px solid rgba(255,255,255,0.15);
+
+    box-shadow:
+    0 0 30px rgba(0,255,255,0.3);
+}
+
+video{
+
+    width:100%;
+    display:block;
+}
+
+canvas{
+
+    position:absolute;
+    top:0;
+    left:0;
+
+    width:100%;
+    height:100%;
+}
+
+.dashboard{
+
+    margin-top:25px;
+
+    display:grid;
+
+    grid-template-columns:
+    repeat(auto-fit,minmax(250px,1fr));
+
+    gap:20px;
+
+    width:95%;
+    max-width:1100px;
+}
+
+.card{
+
+    padding:25px;
+
+    border-radius:20px;
+
+    background:
+    rgba(255,255,255,0.08);
+
+    backdrop-filter:blur(15px);
+
+    border:
+    1px solid rgba(255,255,255,0.15);
+
+    box-shadow:
+    0 0 25px rgba(0,255,255,0.15);
+
+    text-align:center;
+}
+
+.card h3{
+
+    color:#9cecff;
+
+    margin-bottom:10px;
+
+    letter-spacing:2px;
+}
+
+.big-number{
+
+    font-size:4rem;
+    font-weight:bold;
+
+    color:#00ffcc;
+
+    text-shadow:
+    0 0 10px #00ffcc,
+    0 0 20px #00ffcc,
+    0 0 40px #00ffcc;
+}
+
+.status{
+
+    color:#00ffff;
+    font-size:1.1rem;
+}
+
+.status::before{
+
+    content:"● ";
+
+    animation:blink 1s infinite;
+}
+
+@keyframes blink{
+
+    50%{
+        opacity:0.3;
+    }
+}
+
+.footer{
+
+    margin-top:20px;
+    color:#9cecff;
+}
+
+@media(max-width:768px){
+
+    h1{
+        font-size:1.8rem;
+    }
+
+    .big-number{
+        font-size:3rem;
+    }
+}
+
+</style>
+</head>
+<body>
+
+<h1>AI Crowd Analytics System</h1>
+
+<div class="subtitle">
+    Real-Time Group Detection & People Counting
+</div>
+
+<div class="controls">
+
+    <select id="cameraSelect"></select>
+
+    <button onclick="startSelectedCamera()">
+        Start Camera
+    </button>
+
+</div>
+
+<div class="container">
+
+    <video
+        id="video"
+        autoplay
+        muted
+        playsinline>
+    </video>
+
+    <canvas id="canvas"></canvas>
+
+</div>
+
+<div class="dashboard">
+
+    <div class="card">
+
+        <h3>PEOPLE DETECTED</h3>
+
+        <div
+            id="count"
+            class="big-number">
+            0
+        </div>
+
+    </div>
+
+    <div class="card">
+
+        <h3>AI STATUS</h3>
+
+        <div
+            id="status"
+            class="status">
+            Loading Model...
+        </div>
+
+    </div>
+
+    <div class="card">
+
+        <h3>CONFIDENCE</h3>
+
+        <div
+            id="confidence"
+            class="big-number">
+            --
+        </div>
+
+    </div>
+
+</div>
+
+<div class="footer">
+    TensorFlow.js + COCO-SSD Object Detection
+</div>
+
+<script>
+
+const video =
+document.getElementById("video");
+
+const canvas =
+document.getElementById("canvas");
+
+const ctx =
+canvas.getContext("2d");
+
+const cameraSelect =
+document.getElementById("cameraSelect");
+
+let model;
+let currentStream;
+
+/* Load Cameras */
+
+async function loadCameras(){
+
+    const devices =
+    await navigator.mediaDevices
+    .enumerateDevices();
+
+    const cameras =
+    devices.filter(
+        device =>
+        device.kind === "videoinput"
+    );
+
+    cameraSelect.innerHTML = "";
+
+    cameras.forEach((camera,index)=>{
+
+        const option =
+        document.createElement("option");
+
+        option.value =
+        camera.deviceId;
+
+        option.text =
+        camera.label ||
+        `Camera ${index+1}`;
+
+        cameraSelect.appendChild(option);
+    });
+}
+
+/* Start Selected Camera */
+
+async function startSelectedCamera(){
+
+    if(currentStream){
+
+        currentStream
+        .getTracks()
+        .forEach(track=>track.stop());
+    }
+
+    const deviceId =
+    cameraSelect.value;
+
+    const stream =
+    await navigator.mediaDevices
+    .getUserMedia({
+
+        video:{
+            deviceId:
+            deviceId
+            ? {exact:deviceId}
+            : undefined,
+
+            width:{ideal:1280},
+            height:{ideal:720}
+        },
+
+        audio:false
+    });
+
+    currentStream = stream;
+
+    video.srcObject = stream;
+
+    await video.play();
+}
+
+/* Load AI Model */
+
+async function loadModel(){
+
+    document
+    .getElementById("status")
+    .innerText =
+    "Loading AI...";
+
+    model =
+    await cocoSsd.load();
+
+    document
+    .getElementById("status")
+    .innerText =
+    "Scanning Active";
+}
+
+/* Detect People */
+
+async function detectPeople(){
+
+    if(
+        !model ||
+        video.readyState !== 4
+    ){
+
+        requestAnimationFrame(
+            detectPeople
+        );
+
+        return;
+    }
+
+    canvas.width =
+    video.videoWidth;
+
+    canvas.height =
+    video.videoHeight;
+
+    const predictions =
+    await model.detect(video);
+
+    ctx.clearRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+    let peopleCount = 0;
+    let totalConfidence = 0;
+
+    predictions.forEach(prediction=>{
+
+        if(
+            prediction.class === "person"
+        ){
+
+            peopleCount++;
+
+            totalConfidence +=
+            prediction.score;
+
+            const
+            [x,y,w,h] =
+            prediction.bbox;
+
+            ctx.strokeStyle =
+            "#00ffcc";
+
+            ctx.lineWidth = 3;
+
+            ctx.strokeRect(
+                x,
+                y,
+                w,
+                h
+            );
+
+            ctx.fillStyle =
+            "#00ffcc";
+
+            ctx.font =
+            "18px Arial";
+
+            ctx.fillText(
+                "Person " +
+                Math.round(
+                    prediction.score * 100
+                ) + "%",
+                x,
+                y > 20
+                ? y - 5
+                : y + 20
+            );
+        }
+    });
+
+    document
+    .getElementById("count")
+    .innerText =
+    peopleCount;
+
+    if(peopleCount > 0){
+
+        const avgConfidence =
+        Math.round(
+            (totalConfidence /
+            peopleCount) * 100
+        );
+
+        document
+        .getElementById("confidence")
+        .innerText =
+        avgConfidence + "%";
+
+    }else{
+
+        document
+        .getElementById("confidence")
+        .innerText =
+        "--";
+    }
+
+    requestAnimationFrame(
+        detectPeople
+    );
+}
+
+/* Initialize */
+
+async function init(){
+
+    try{
+
+        await navigator
+        .mediaDevices
+        .getUserMedia({
+            video:true
+        });
+
+        await loadCameras();
+
+        await startSelectedCamera();
+
+        await loadModel();
+
+        detectPeople();
+
+    }catch(error){
+
+        document
+        .getElementById("status")
+        .innerText =
+        "Camera Permission Denied";
+
+        console.error(error);
+    }
+}
+
+init();
+
+</script>
+
+</body>
+</html>
